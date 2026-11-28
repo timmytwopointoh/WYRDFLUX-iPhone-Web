@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta charset="utf-8"><title>GRAVETHROE Multiplayer</title><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#121416"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="GRAVETHROE"><style>
+*{box-sizing:border-box;touch-action:none}body{margin:0;background:#08090b;color:#eee;font:16px system-ui;overflow:hidden}#video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#join{position:absolute;inset:0;display:grid;place-content:center;gap:12px;background:#121416;z-index:5;text-align:center}input,button{font:inherit;color:white;background:#24272c;border:1px solid #5a6268;border-radius:8px;padding:12px}#hud{position:absolute;top:12px;left:12px;background:#0008;padding:8px;pointer-events:none}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;pointer-events:none}#controls{position:absolute;inset:0;display:none}.stick{position:absolute;bottom:10%;width:110px;height:110px;border:2px solid #fff7;border-radius:50%;background:#0004}.stick i{position:absolute;left:36px;top:36px;width:34px;height:34px;background:#fff5;border-radius:50%;pointer-events:none}#move{left:0;top:15%;bottom:0;width:50%;height:auto;border:0;background:transparent;border-radius:0;z-index:1}#move .ring{position:absolute;width:112px;height:112px;left:22%;bottom:12%;transform:translate(-50%,0);border:2px solid #fff9;background:#0005;border-radius:50%;pointer-events:none}#move .ring i{left:37px;top:37px;background:#fff9}#move .ring.active{border-color:white}#inputState{position:absolute;top:52px;left:12px;background:#0009;padding:5px;font-size:12px;pointer-events:none;z-index:4}#fire{width:86px}#look{left:50%;right:0;top:17%;bottom:0;width:auto;height:auto;border:0;border-radius:0;background:transparent;z-index:1}#look i{display:none}#fire{z-index:3}#controls .key{z-index:3}#controls .held{background:#842d2dbb;border-color:#ff7777}.key{position:absolute;min-width:56px;background:#0008;border-color:#fff7;user-select:none}#fire{right:3%;bottom:38%;height:65px}#reload{right:4%;bottom:18%}#jump{right:4%;bottom:4%}#sprint{left:7%;bottom:34%}#light{right:17%;top:5%}#leave{right:3%;top:5%}#state{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#0009;padding:6px;pointer-events:none}body{background:#090a0b}#join{background:radial-gradient(ellipse at 20% 20%,#48221c,#171416 45%,#090b0e 80%);padding:20px;gap:14px}h1{font-family:Georgia,serif;font-weight:900;letter-spacing:.12em;color:#e5cfb2;text-shadow:0 3px 0 #060505;font-size:clamp(25px,6vw,48px);margin:0}.eyebrow{font-size:10px;letter-spacing:.18em;color:#bfa28a}#connect,#ready{background:#6e251e;border:1px solid #ac5842;color:#f4dfc0;font-weight:700;letter-spacing:.06em}#code{text-align:center;letter-spacing:.32em;font-size:24px;border-radius:2px}#lobby{position:absolute;inset:0;z-index:6;background:radial-gradient(ellipse at 70% 25%,#3b221d,#101214 65%);display:none;overflow:auto;touch-action:pan-y;padding:14px max(14px,5vw);text-align:center}#faces{display:grid;grid-template-columns:repeat(6,minmax(34px,1fr));gap:5px;max-width:540px;margin:8px auto}#faces button{min-height:38px;padding:5px;background:#111f18;color:#8bea92;border:1px solid #3c4d3b;border-radius:3px;font:600 15px monospace}#faces button.selected{border:2px solid #dc9861;background:#2e2419}#ready{padding:10px 24px;margin:5px}#lobby small{display:block;color:#b8a991}#leaveLobby{position:absolute;top:9px;right:9px;padding:6px;font-size:12px}#lobby h2{color:#e5cfb2;font:700 clamp(17px,4vw,26px) Georgia,serif;margin:4px 0 8px}#phase{color:#d1b49b;font-size:13px;min-height:18px}#facePreview{font:700 24px monospace;color:#79f38d;letter-spacing:3px;margin:4px}</style></head><body>
+<img id="video"><div id="controls"><div id="hud">PLAYER 3</div><div id="cross">+</div><div id="state">Waiting for match</div><div id="inputState">TOUCH READY</div><div id="move" class="stick"><div class="ring"><i></i></div></div><div id="look" class="stick"><i></i></div><button id="fire" class="key">FIRE</button><button id="reload" class="key">LOAD</button><button id="jump" class="key">JUMP</button><button id="sprint" class="key">RUN</button><button id="light" class="key">LIGHT</button><button id="leave" class="key">EXIT</button></div>
+<div id="join"><h1>GRAVETHROE</h1><div class='eyebrow'>SURVIVOR NETWORK / SECURE INVITATION</div><div>Enter the code assigned to your survivor.</div><input id="code" placeholder="8-digit pairing code" autocomplete="off" inputmode="numeric" maxlength="8"><button id="connect">CONNECT TO SIEGE</button><span id="msg" role="status">Start GRAVETHROE on the PC, then enter its code.</span><small>iPhone: Safari → Share → Add to Home Screen<br>Android: browser menu → Install app</small></div>
+<div id='lobby'><button id='leaveLobby'>EXIT</button><div class='eyebrow' id='seatLabel'>SURVIVOR</div><h2>CHOOSE YOUR FACE</h2><div id='facePreview'></div><div id='faces'></div><button id='ready'>READY</button><div id='phase'>Waiting for host</div><small>Host starts the match when everyone is ready.</small></div>
+<script>
+let token='',input={mx:0,my:0,lx:0,ly:0,flags:0},generation=0,frameUrl='',streamAbort=null,displayed=0,lastFpsTime=0,fps=0;
+const $=x=>document.getElementById(x);
+let base='',seat=0,face=0,ready=false,phase='waiting',playing=false;const faceGlyph=['◉‿◉','×_×','◕_◕','>_<','•‿•','¬_¬','◉_◉','^_^','⊙_⊙','−_−','◕ᴗ◕','•_•','◉o◉','∩_∩','>‿<','□_□','×‿×','◉︿◉','⌒_⌒','T_T','•o•','◕︵◕','◇_◇','▰_▰'];function paintFace(){document.querySelectorAll('#faces button').forEach((e,k)=>e.classList.toggle('selected',k===face));$('facePreview').textContent=faceGlyph[face];$('ready').textContent=ready?'CANCEL READY':'READY';}for(let n=0;n<24;n++){const b=document.createElement('button');b.textContent=faceGlyph[n];b.setAttribute('aria-label','Face '+(n+1));b.onclick=()=>{if(ready)return;face=n;paintFace()};$('faces').append(b)}$('ready').onclick=()=>{if(phase!=='face')return;ready=!ready;paintFace();$('phase').textContent=ready?'Ready — waiting for host and other survivors':'Choose your face, then ready'};$('leaveLobby').onclick=()=>{req('/leave',{}).catch(()=>{});stop('Left ready room')};paintFace();
+const gateway='https://miss-princesses-masterpiece-maker.tailbe4401.ts.net';
+function timeout(ms){const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal}
+async function discover(code){const matches=await Promise.all([8443,10000,443].map(async p=>{const url=gateway+(p===443?'':':'+p);try{const r=await fetch(url+'/health',{cache:'no-store',signal:timeout(4500)});const j=await r.json();return r.ok&&j.service==='grave-app-test'&&(j.seat===2||j.seat===3)&&j.enabled?{url,seat:j.seat}:null}catch{return null}}));const found=matches.filter(Boolean);if(!found.length)throw Error('No remote seat selected. Host must open the ready room.');for(const m of found){try{const r=await fetch(m.url+'/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),signal:timeout(4000)});const j=await r.json();if(r.ok&&j.player===m.seat&&j.token)return {base:m.url,token:j.token,seat:j.player};if(r.status===409&&j.error.includes('occupied'))throw Error(j.error)}catch(e){if(e.message.includes('occupied'))throw e}}throw Error('Code not accepted. Check your assigned player code.')}
+function layoutState(playing){if(window.parent!==window)window.parent.postMessage({type:'gravethroe-player3-layout',playing},location.origin)}
+async function req(path,body){return fetch(base+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',signal:timeout(path==="/input"?1500:3500)})}
+function zero(){clearTouchState();input={mx:0,my:0,lx:0,ly:0,flags:0};document.querySelectorAll('.stick i').forEach(e=>e.style.transform='')}
+function stop(message){playing=false;ready=false;phase='waiting';$('lobby').style.display='none';layoutState(false);generation++;if(streamAbort)streamAbort.abort();streamAbort=null;token='';zero();$('join').style.display='grid';$('controls').style.display='none';$('msg').textContent=message||'';if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl='';$('video').removeAttribute('src')}
+$('connect').onclick=async()=>{if($('connect').disabled)return;$('connect').disabled=true;try{const code=$('code').value.trim();if(!/^\d{8}$/.test(code))throw Error('Enter exactly 8 digits.');$('msg').textContent='Finding your survivor seat…';const j=await discover(code);base=j.base;token=j.token;seat=j.seat;zero();face=0;ready=false;phase='waiting';playing=false;paintFace();$('seatLabel').textContent='PLAYER '+seat+' / SURVIVOR';$('join').style.display='none';$('lobby').style.display='block';$('controls').style.display='none';layoutState(false);const g=++generation;inputs(g);lobbyLoop(g)}catch(e){$('msg').textContent=e.message}finally{$('connect').disabled=false}};
+async function lobbyLoop(g){while(token&&g===generation){try{const r=await req('/lobby');if(r.status===403){stop('Seat expired. Rejoin.');return}if(r.ok){const j=await r.json();if(g!==generation)return;phase=j.phase;if(!j.enabled){stop('Host changed the lobby. Rejoin with a new code.');return}
+ if(phase==='face'||phase==='waiting'){if(playing){playing=false;if(streamAbort)streamAbort.abort();zero();$('controls').style.display='none';layoutState(false)}$('lobby').style.display='block';$('faces').style.display=phase==='face'?'grid':'none';$('ready').disabled=phase!=='face';$('phase').textContent=phase!=='face'?'Waiting for your turn to select':ready?(j.all_ready?'All survivors ready — waiting for Player 1':'Ready — waiting for other survivor'):'Choose your face, then ready';}
+ else {if(!playing){playing=true;zero();ready=false;$('lobby').style.display='none';$('controls').style.display='block';layoutState(true);frames(g);status(g)}$('state').textContent=phase==='intro'?'THE NIGHT APPROACHES':phase==='paused'?'SIEGE PAUSED':'LIVE';$('controls').style.pointerEvents=phase==='playing'?'auto':'none';}
+ } }catch{}await pause(400)}}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+let inputAck=0,lastInputRtt=0,controllerSeq=0;
+async function inputs(g){
+ let pending=0,lastSend=0,lastSignature='';
+ while(token&&g===generation){
+  const send=playing&&phase==='playing'?input:{mx:0,my:0,lx:0,ly:0,flags:phase==='face'?((face+1)<<7)|(ready?32:0):0};const now=performance.now(),signature=JSON.stringify(send);
+  if(pending<4&&(signature!==lastSignature||now-lastSend>=33)){
+   lastSend=now;lastSignature=signature;pending++;
+   const body={...send,seq:++controllerSeq},start=now;
+   // Bounded pipeline: new state can overtake old requests; host discards stale sequences.
+   req('/input',body).then(r=>{
+    if(g!==generation)return;
+    if(r.status===403){stop('Seat expired. Rejoin.');return}
+    if(r.ok){inputAck=performance.now();lastInputRtt=Math.round(inputAck-start)}
+   }).catch(()=>{}).finally(()=>pending--);
+  }
+  await pause(8);
+ }
+}
+
+let queued=null,decoding=false;
+function display(bytes,g){queued={bytes,g};if(!decoding)decodeLatest()}
+async function decodeLatest(){
+ decoding=true;
+ try{while(queued){const q=queued;queued=null;if(q.g!==generation)continue;
+ const u=URL.createObjectURL(q.bytes instanceof Blob?q.bytes:new Blob([q.bytes],{type:'image/jpeg'}));
+ const im=new Image();im.src=u;
+ try{await im.decode();if(q.g!==generation){URL.revokeObjectURL(u);continue}
+ $('video').src=u;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=u;displayed++;
+ const t=performance.now();if(t-lastFpsTime>=1000){fps=Math.round(displayed*1000/(t-lastFpsTime));displayed=0;lastFpsTime=t}
+ $('state').textContent=fps+' FPS';}catch{URL.revokeObjectURL(u)}
+ }}finally{decoding=false;if(queued)decodeLatest()}
+}
+async function frames(g){
+ displayed=0;fps=0;lastFpsTime=performance.now();
+ const abort=new AbortController();streamAbort=abort;
+ let watchdog=setTimeout(()=>abort.abort(),3500);
+ try{
+ const r=await fetch(base+'/stream',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:abort.signal});
+ if(r.status===403){stop('Seat expired. Rejoin.');return}if(!r.ok||!r.body)throw Error('Streaming unavailable');
+ const reader=r.body.getReader();let pending=new Uint8Array(0);
+ while(token&&g===generation&&playing){const {value,done}=await reader.read();if(done)break;
+ clearTimeout(watchdog);watchdog=setTimeout(()=>abort.abort(),3500);
+ const all=new Uint8Array(pending.length+value.length);all.set(pending);all.set(value,pending.length);let pos=0,latest=null;
+ while(all.length-pos>=4){const n=new DataView(all.buffer,pos,4).getUint32(0);if(n>250000)throw Error('Invalid frame');if(all.length-pos-4<n)break;pos+=4;if(n)latest=all.slice(pos,pos+n);pos+=n}
+ pending=all.slice(pos);if(latest)display(latest,g);
+ }
+ }catch{}finally{clearTimeout(watchdog);abort.abort();if(streamAbort===abort)streamAbort=null}
+ // Compatibility fallback if a proxy or old WebView cannot stream responses.
+ while(token&&g===generation&&playing){const t=performance.now();try{const r=await req('/frame');if(r.status===403){stop('Seat expired. Rejoin.');return}if(r.ok){const b=await r.blob();if(g!==generation)return;display(b,g)}else $('state').textContent='Waiting for match'}catch{$('state').textContent='Connection interrupted'}await pause(Math.max(0,33-(performance.now()-t)))}
+}
+async function status(g){while(token&&g===generation&&playing){try{const r=await req('/status');if(r.ok){const j=await r.json();if(g===generation){
+ $('hud').textContent=j.waiting?'PLAYER '+seat:j.downed?'DOWNED — WAIT FOR TEAMMATE '+Math.round((j.revive_progress||0)*100)+'%':'HP '+j.hp+'   AMMO '+j.ammo+' / '+j.reserve;
+ $('reload').textContent=j.revive_available?'REVIVE '+Math.round((j.revive_progress||0)*100)+'%':'LOAD';
+ const moving=Math.hypot(input.mx,input.my)>.1;
+ const link=performance.now()-inputAck<900;
+ $('inputState').textContent=!link?'INPUT RECONNECTING':(moving?'MOVE '+Math.round(Math.hypot(input.mx,input.my)*100)+'%':'TOUCH READY')+(j.speed!==undefined?' · '+Math.round(j.speed)+' cm/s':'')+' · '+lastInputRtt+' ms';
+ }}}catch{}await pause(500)}}
+// Independent pointer ownership: left thumb moves, right thumb aims or aims+fires.
+let movePointer=null,moveOrigin=null,aimPointer=null,aimOwner=null,aimOrigin=null;
+const buttonPointers=new Map();
+function clearTouchState(){
+ movePointer=null;moveOrigin=null;aimPointer=null;aimOwner=null;aimOrigin=null;buttonPointers.clear();resetMoveRing();
+ for(const id of ['fire','reload','jump','sprint','light'])$(id).classList.remove('held');
+}
+function resetMoveRing(){
+ const ring=$('move').firstElementChild;ring.classList.remove('active');
+ ring.style.left='';ring.style.top='';ring.style.bottom='';ring.style.transform='';ring.firstElementChild.style.transform='';
+}
+function moveUpdate(v){
+ if(!moveOrigin||movePointer!==v.pointerId)return;
+ const ring=$('move').firstElementChild;
+ let a=(v.clientX-moveOrigin.x)/42,b=(v.clientY-moveOrigin.y)/42;
+ const mag=Math.hypot(a,b),scale=mag<=.045?0:Math.min(1,(mag-.045)/.955)/mag;
+ input.mx=a*scale;input.my=-b*scale;
+ ring.firstElementChild.style.transform='translate('+input.mx*38+'px,'+(-input.my)*38+'px)';
+}
+const move=$('move');
+move.onpointerdown=v=>{
+ if(movePointer!==null)return;
+ movePointer=v.pointerId;moveOrigin={x:v.clientX,y:v.clientY};
+ const r=move.getBoundingClientRect(),ring=move.firstElementChild;
+ ring.style.left=(v.clientX-r.left)+'px';ring.style.top=(v.clientY-r.top)+'px';ring.style.bottom='auto';ring.style.transform='translate(-50%,-50%)';ring.classList.add('active');
+ move.setPointerCapture(v.pointerId);moveUpdate(v);
+};
+move.onpointermove=v=>{if(v.pointerId===movePointer)moveUpdate(v)};
+move.onpointerup=move.onpointercancel=move.onlostpointercapture=v=>{
+ if(v.pointerId!==movePointer)return;
+ movePointer=null;moveOrigin=null;input.mx=input.my=0;resetMoveRing();
+};
+function aimUpdate(v){
+ if(v.pointerId!==aimPointer||!aimOrigin)return;
+ // Floating look stick: drag from initial thumb position, including on FIRE.
+ let x=(v.clientX-aimOrigin.x)/42,y=(v.clientY-aimOrigin.y)/42;
+ const mag=Math.hypot(x,y),scale=mag<=.04?0:Math.min(1,(mag-.04)/.96)/mag;
+ input.lx=x*scale;input.ly=-y*scale;
+}
+function bindAim(e,fire){
+ e.onpointerdown=v=>{
+  if(aimPointer!==null)return;
+  aimPointer=v.pointerId;aimOwner=e;aimOrigin={x:v.clientX,y:v.clientY};
+  e.setPointerCapture(v.pointerId);input.lx=input.ly=0;
+  if(fire){input.flags|=1;e.classList.add('held')}
+ };
+ e.onpointermove=v=>{if(aimOwner===e)aimUpdate(v)};
+ e.onpointerup=e.onpointercancel=e.onlostpointercapture=v=>{
+  if(v.pointerId!==aimPointer||aimOwner!==e)return;
+  aimPointer=null;aimOwner=null;aimOrigin=null;input.lx=input.ly=0;
+  if(fire){input.flags&=~1;e.classList.remove('held')}
+ };
+}
+bindAim($('look'),false);bindAim($('fire'),true);
+for(const [id,flag] of [['reload',2],['jump',4],['sprint',8],['light',16]]){
+ const e=$(id);
+ e.onpointerdown=v=>{if(buttonPointers.has(id))return;buttonPointers.set(id,v.pointerId);e.setPointerCapture(v.pointerId);input.flags|=flag;e.classList.add('held')};
+ e.onpointerup=e.onpointercancel=e.onlostpointercapture=v=>{if(buttonPointers.get(id)!==v.pointerId)return;buttonPointers.delete(id);input.flags&=~flag;e.classList.remove('held')};
+}
+$('leave').onclick=async()=>{zero();try{await req('/leave',{})}catch{}stop('Disconnected')};
+$('code').addEventListener('input',()=>{$('code').value=$('code').value.replace(/[^0-9]/g,'').slice(0,8)});
+window.addEventListener('blur',zero);document.addEventListener('visibilitychange',()=>{if(document.hidden)zero()});
+</script></body></html>
