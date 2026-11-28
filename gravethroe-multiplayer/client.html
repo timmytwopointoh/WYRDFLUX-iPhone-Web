@@ -106,14 +106,14 @@ async function frames(g){
  const abort=new AbortController();streamAbort=abort;
  let watchdog=setTimeout(()=>abort.abort(),3500);
  try{
- const r=await fetch(base+'/stream',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:abort.signal});
+ const timed=timedVideo&&Number.isFinite(serverClockOffset);let stale=0,streamLagFloor=Infinity;const r=await fetch(base+(timed?'/stream-latest?fps=30':'/stream'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:abort.signal});
  if(r.status===403){stop('Seat expired. Rejoin.');return}if(!r.ok||!r.body)throw Error('Streaming unavailable');
  const reader=r.body.getReader();let pending=new Uint8Array(0);
  while(token&&g===generation&&playing){const {value,done}=await reader.read();if(done)break;
  clearTimeout(watchdog);watchdog=setTimeout(()=>abort.abort(),3500);
  const all=new Uint8Array(pending.length+value.length);all.set(pending);all.set(value,pending.length);let pos=0,latest=null;
- while(all.length-pos>=4){const n=new DataView(all.buffer,pos,4).getUint32(0);if(n>250000)throw Error('Invalid frame');if(all.length-pos-4<n)break;pos+=4;if(n)latest=all.slice(pos,pos+n);pos+=n}
- pending=all.slice(pos);if(latest)display(latest,g);
+ while(all.length-pos>=4){const n=new DataView(all.buffer,pos,4).getUint32(0);if(n>250000)throw Error('Invalid frame');if(all.length-pos-4<n)break;pos+=4;if(n){if(timed&&n>8){const stamp=Number(new DataView(all.buffer,pos,8).getBigUint64(0)),lag=Date.now()+serverClockOffset-stamp;streamLagFloor=Math.min(streamLagFloor,lag);if(lag<=Math.max(280,streamLagFloor+180)){latest=all.slice(pos+8,pos+n);stale=0}else stale++}else if(!timed)latest=all.slice(pos,pos+n)}pos+=n}
+ pending=all.slice(pos);if(latest)display(latest,g);if(timed&&stale>=4){abort.abort();break}
  }
  }catch{}finally{clearTimeout(watchdog);abort.abort();if(streamAbort===abort)streamAbort=null}
  // Compatibility fallback if a proxy or old WebView cannot stream responses.
