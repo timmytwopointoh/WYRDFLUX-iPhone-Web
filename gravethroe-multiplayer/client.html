@@ -66,9 +66,9 @@ let profileResumeAttempted=false;let profileSignature='',profileBusy=false;async
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let inputAck=0,lastInputRtt=0,controllerSeq=0;
 let inputPump=null,fireUntil=0,controllerWsVersion=0,timedVideo=false,serverClockOffset=null;
-let lastFrameAt=0,controlsInterrupted=false,frameEpoch=0;
-function resetRecovery(){resetLookPrediction();lastFrameAt=inputAck=performance.now();controlsInterrupted=false;frameEpoch++;$('reconnectNotice').hidden=true;}
-function recoveryTick(){if(!playing)return;const now=performance.now();if(now-inputAck>650&&!controlsInterrupted){controlsInterrupted=true;zero();}else if(now-inputAck<=650)controlsInterrupted=false;const stalled=now-lastFrameAt>1000||controlsInterrupted;$('reconnectNotice').hidden=!stalled;$('controls').style.pointerEvents=phase==='playing'&&!controlsInterrupted?'auto':'none';}
+let lastFrameAt=0,controlsInterrupted=false,frameEpoch=0,videoCap=30,lastVideoAdjust=0,stableVideoSince=0;
+function resetRecovery(){resetLookPrediction();videoCap=30;lastVideoAdjust=0;stableVideoSince=0;lastFrameAt=inputAck=performance.now();controlsInterrupted=false;frameEpoch++;$('reconnectNotice').hidden=true;}
+function recoveryTick(){if(!playing)return;const now=performance.now();if(now-inputAck>650&&!controlsInterrupted){controlsInterrupted=true;zero();}else if(now-inputAck<=650)controlsInterrupted=false;const stalled=now-lastFrameAt>1000||controlsInterrupted;$('reconnectNotice').hidden=!stalled;$('reconnectNotice').textContent=controlsInterrupted?'RECONNECTING CONTROLS…':'RECOVERING VIDEO…';$('controls').style.pointerEvents=phase==='playing'&&!controlsInterrupted?'auto':'none';}
 // Event-driven low-latency aim dispatch with bounded outstanding requests.
 // Keep the existing movement mapping and 33 ms heartbeat for held inputs.
 async function inputs(g){
@@ -123,10 +123,10 @@ async function frames(g){
  displayed=0;fps=0;lastFpsTime=performance.now();let retryDelay=250;
  while(active()){
   const abort=new AbortController();streamAbort=abort;
-  let watchdog=setTimeout(()=>abort.abort(),2200),lastImage=performance.now(),gotImage=false;
+  let watchdog=setTimeout(()=>abort.abort(),3200),lastImage=performance.now(),gotImage=false,openedAt=performance.now(),frameCount=0,capAtOpen=videoCap;
   try{
    const timed=timedVideo&&Number.isFinite(serverClockOffset);let stale=0,streamLagFloor=Infinity;
-   const r=await fetch(base+(timed?'/stream-latest?fps=30':'/stream'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:abort.signal});
+   const r=await fetch(base+(timed?'/stream-latest?fps='+capAtOpen:'/stream'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:abort.signal});
    if(!active())return;if(r.status===403){stop('Seat expired. Reconnecting…');if(savedPair())scheduleResume();return}if(!r.ok||!r.body)throw Error('Streaming unavailable');
    const reader=r.body.getReader();let pending=new Uint8Array(0);
    while(active()){
@@ -137,16 +137,16 @@ async function frames(g){
      if(n){if(timed&&n>8){const stamp=Number(new DataView(all.buffer,pos,8).getBigUint64(0)),lag=Date.now()+serverClockOffset-stamp;streamLagFloor=Math.min(streamLagFloor,lag);if(lag<=Math.max(280,streamLagFloor+180)){latest=all.slice(pos+8,pos+n);latestAge=Math.max(0,lag);stale=0}else stale++}else if(!timed)latest=all.slice(pos,pos+n)}pos+=n;
     }
     pending=all.slice(pos);
-    if(latest){gotImage=true;lastImage=performance.now();clearTimeout(watchdog);watchdog=setTimeout(()=>abort.abort(),2200);display(latest,g,latestAge)}
-    if((timed&&stale>=4)||performance.now()-lastImage>2200){abort.abort();break}
+    if(latest){gotImage=true;lastImage=performance.now();clearTimeout(watchdog);watchdog=setTimeout(()=>abort.abort(),3200);frameCount++;display(latest,g,latestAge);const now=performance.now();if(latestAge!==null&&latestAge>streamLagFloor+110){stableVideoSince=0;if(now-lastVideoAdjust>5000&&videoCap>12){videoCap=Math.max(12,videoCap-6);lastVideoAdjust=now;abort.abort();break}}else{if(!stableVideoSince)stableVideoSince=now;if(videoCap<30&&now-stableVideoSince>15000&&now-lastVideoAdjust>15000){videoCap=Math.min(30,videoCap+6);lastVideoAdjust=now;stableVideoSince=now;abort.abort();break}}}
+    if((timed&&stale>=4)||performance.now()-lastImage>3200){stableVideoSince=0;if(performance.now()-lastVideoAdjust>5000){videoCap=Math.max(12,videoCap-6);lastVideoAdjust=performance.now()}abort.abort();break}
    }
   }catch{}finally{clearTimeout(watchdog);abort.abort();if(streamAbort===abort)streamAbort=null}
   if(!active())return;
   // Fetch only the newest snapshot during recovery. Periodically retry the low-latency stream.
-  retryDelay=gotImage?250:Math.min(2000,retryDelay*2);
+  if(!gotImage&&performance.now()-openedAt>2000&&performance.now()-lastVideoAdjust>5000){videoCap=Math.max(12,videoCap-6);lastVideoAdjust=performance.now();stableVideoSince=0}retryDelay=gotImage?250:Math.min(5000,retryDelay*2);
   const retryAt=performance.now()+Math.max(1200,retryDelay);while(active()&&performance.now()<retryAt){
    const start=performance.now();try{const r=await req('/frame');if(!active())return;if(r.status===403){stop('Seat expired. Reconnecting…');if(savedPair())scheduleResume();return}if(r.ok){const blob=await r.blob();if(!active())return;display(blob,g)}}catch{}
-   await pause(Math.max(0,50-(performance.now()-start)));
+   await pause(Math.max(0,Math.ceil(1000/Math.min(videoCap,20))-(performance.now()-start)));
   }
  }
 }
@@ -244,7 +244,7 @@ for(const [id,flag] of [['reload',2],['jump',4],['sprint',8],['light',16],['loot
  e.onpointerdown=v=>{if(v.cancelable)v.preventDefault();if(buttonPointers.has(id))return;buttonPointers.set(id,v.pointerId);e.setPointerCapture(v.pointerId);input.flags|=flag;e.classList.add('held');flushInput()};
  e.onpointerup=e.onpointercancel=e.onlostpointercapture=v=>{if(buttonPointers.get(id)!==v.pointerId)return;buttonPointers.delete(id);input.flags&=~flag;e.classList.remove('held');flushInput()};
 }
-$('leave').onclick=async()=>{zero();try{await req('/leave',{})}catch{}stop('Disconnected')};
+$('leave').onclick=async()=>{if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null}zero();try{await req('/leave',{})}catch{}stop('Disconnected')};
 $('code').addEventListener('input',()=>{$('code').value=$('code').value.replace(/[^0-9]/g,'').slice(0,8)});
 // Suppress Safari text magnifier, image callout, gesture zoom and drag only on gameplay surfaces.
 const controlSurface=$('controls');for(const type of ['contextmenu','selectstart','dragstart','gesturestart','gesturechange','gestureend'])controlSurface.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{capture:true,passive:false});
@@ -284,7 +284,7 @@ function predictFrame(now){
 }
 requestAnimationFrame(predictFrame);
 let resumeTimer=null,resumeTries=0;
-function scheduleResume(){if(!savedPair()||resumeTimer||resumeTries>=12)return;resumeTimer=setTimeout(async()=>{resumeTimer=null;if(token||!savedPair())return;resumeTries++;await connectDevice(true);if(!token)scheduleResume();else resumeTries=0},Math.min(10000,1500*2**Math.min(resumeTries,3)))}
+function scheduleResume(){if(!savedPair()||resumeTimer||document.hidden)return;resumeTimer=setTimeout(async()=>{resumeTimer=null;if(token||!savedPair())return;resumeTries++;await connectDevice(true);if(!token)scheduleResume();else resumeTries=0},Math.min(30000,1500*2**Math.min(resumeTries,5)))}
 pairingUI();if(savedPair())scheduleResume();
-window.addEventListener('online',()=>{if(!token){resumeTries=0;scheduleResume()}});
+window.addEventListener('online',()=>{if(!token){resumeTries=0;scheduleResume()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!token&&savedPair()){resumeTries=0;scheduleResume()}});
 </script></body></html>
