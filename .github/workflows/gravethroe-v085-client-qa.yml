@@ -1,0 +1,40 @@
+name: GRAVETHROE V085 mobile client checks
+on:
+  push:
+    branches: [feature/gravethroe-v085-persistent-pairing]
+    paths: ['gravethroe-multiplayer/client.html', '.github/workflows/gravethroe-v085-client-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate inline JavaScript and bounded local prediction
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const vm=require('node:vm');
+          const page=fs.readFileSync('gravethroe-multiplayer/client.html','utf8');
+          const script=page.match(/<script>([\s\S]*?)<\/script>/)[1];
+          new vm.Script(script);
+          const source=script.split('// LOOK_PREDICTION_BEGIN')[1].split('// LOOK_PREDICTION_END')[0];
+          const predict=vm.runInNewContext(source+'\npredictedOffset');
+          const w=1280,h=720;
+          const rest=predict([],1000,100,w,h,{x:0,y:0});
+          assert(Math.abs(rest.x)<.001 && Math.abs(rest.y)<.001);assert.equal(rest.scale,1);
+          const turn=predict([{start:900,end:1000,x:1,y:0}],1000,100,w,h,{x:0,y:0});
+          assert(turn.x<0 && Math.abs(turn.x)<=w*.07 && turn.scale>1);
+          const opposite=predict([{start:900,end:1000,x:-1,y:0}],1000,100,w,h,{x:0,y:0});
+          assert(Math.abs(turn.x+opposite.x)<.001);
+          const stale=predict([{start:100,end:200,x:1,y:1}],1000,1000,w,h,{x:0,y:0});
+          assert(Math.abs(stale.x)<.001 && Math.abs(stale.y)<.001);
+          const worst=predict([{start:0,end:1000,x:1,y:1}],1000,5000,w,h,{x:1,y:1});
+          assert(Math.abs(worst.x)<=w*.07 && Math.abs(worst.y)<=h*.085 && worst.scale<1.2);
+          console.log('V085 mobile script and prediction tests passed');
+          JS
