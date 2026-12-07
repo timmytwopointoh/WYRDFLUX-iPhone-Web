@@ -1,18 +1,10 @@
 {
-  "id": "./",
   "name": "Carolina Trails Mahjong",
   "short_name": "Carolina Trails",
+  "display": "standalone",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
-  "background_color": "#10252d",
-  "theme_color": "#132c36",
-  "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
-  ]
+  "background_color": "#0b1820",
+  "theme_color": "#112833",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
 }
