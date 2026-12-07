@@ -1,0 +1,32 @@
+{
+  "stage": "Great Smoky Mountains - Black Bear Hollow",
+  "background": [
+    1600,
+    2200
+  ],
+  "bear": [
+    2048,
+    320,
+    8
+  ],
+  "tile_atlas": [
+    1152,
+    1440,
+    6,
+    6,
+    8
+  ],
+  "files": [
+    "smokies_background.png",
+    "black_bear_walk.png",
+    "smokies_mist.png",
+    "tiles_00.png",
+    "tiles_01.png",
+    "tiles_02.png",
+    "tiles_03.png",
+    "tiles_04.png",
+    "tiles_05.png",
+    "tiles_06.png",
+    "tiles_07.png"
+  ]
+}
